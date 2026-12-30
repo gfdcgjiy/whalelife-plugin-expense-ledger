@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>小账房</title>
+    <link rel="stylesheet" href="/ui/plugin-base.css" />
+    <link rel="stylesheet" href="/plugins/expense-ledger/app.css" />
+    <script src="/ui/plugin-theme.js"></script>
+  </head>
+  <body>
+    <main class="wl-page wl-page-wide ledger-app">
+      <header class="wl-header">
+        <div>
+          <h1 class="wl-title">小账房</h1>
+          <p class="wl-desc">聊天记一笔、查账、月度收支、分类预算、订阅到期和 AA 分账。只做本地记账，不连接支付或银行。</p>
+        </div>
+        <div class="wl-row"><span class="wl-badge" id="countBadge">0 笔</span></div>
+      </header>
+
+      <section class="wl-grid ledger-stats" aria-label="本月概览">
+        <div class="wl-card wl-stat"><span class="wl-stat-label">本月支出</span><span class="wl-stat-value" id="statExpense">¥0.00</span></div>
+        <div class="wl-card wl-stat"><span class="wl-stat-label">本月收入</span><span class="wl-stat-value" id="statIncome">¥0.00</span></div>
+        <div class="wl-card wl-stat"><span class="wl-stat-label">本月结余</span><span class="wl-stat-value" id="statBalance">¥0.00</span></div>
+        <div class="wl-card wl-stat"><span class="wl-stat-label">超预算分类</span><span class="wl-stat-value ledger-danger" id="statOver">0</span></div>
+      </section>
+
+      <section class="wl-card wl-stack" aria-label="记一笔">
+        <div class="wl-row-between">
+          <h2 class="wl-card-title" id="formTitle">记一笔</h2>
+          <button class="wl-btn wl-btn-ghost" id="cancelEditBtn" type="button" hidden>取消编辑</button>
+        </div>
+        <input id="entryId" type="hidden" />
+        <div class="ledger-form-grid">
+          <div class="wl-field">
+            <label class="wl-label" for="typeInput">类型</label>
+            <select class="wl-input" id="typeInput"><option value="expense">支出</option><option value="income">收入</option></select>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="amountInput">金额（元）</label>
+            <input class="wl-input" id="amountInput" type="text" inputmode="decimal" maxlength="14" placeholder="例如 12.50" autocomplete="off" />
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="dateInput">日期</label>
+            <input class="wl-input" id="dateInput" type="date" />
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="categoryInput">分类</label>
+            <input class="wl-input" id="categoryInput" type="text" maxlength="30" list="categorySuggestions" placeholder="餐饮、交通、学习、工资…" autocomplete="off" />
+            <datalist id="categorySuggestions"></datalist>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="recurringInput">周期（仅支出）</label>
+            <select class="wl-input" id="recurringInput">
+              <option value="none">不重复</option>
+              <option value="weekly">每周</option>
+              <option value="monthly">每月</option>
+              <option value="yearly">每年</option>
+            </select>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="nextChargeInput">下次扣费（可选）</label>
+            <input class="wl-input" id="nextChargeInput" type="date" />
+          </div>
+        </div>
+        <div class="ledger-form-grid ledger-two">
+          <div class="wl-field">
+            <label class="wl-label" for="noteInput">备注（可选）</label>
+            <input class="wl-input" id="noteInput" type="text" maxlength="500" placeholder="和谁、买了什么、为什么…" autocomplete="off" />
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="tagsInput">标签（可选）</label>
+            <input class="wl-input" id="tagsInput" type="text" maxlength="200" placeholder="用逗号分隔，如：午餐, 外卖" autocomplete="off" />
+          </div>
+        </div>
+        <p class="wl-hint">金额最多两位小数；周期支出会自动算入「即将到期」。这里只记账，不会自动扣款或发起支付。</p>
+        <p class="wl-alert wl-alert-success" id="notice" role="status" hidden></p>
+        <p class="wl-alert wl-alert-error" id="error" role="alert" hidden></p>
+        <div class="wl-actions"><button class="wl-btn wl-btn-primary" id="saveBtn" type="button">记入账本</button></div>
+      </section>
+
+      <section class="wl-card wl-stack" aria-label="账目筛选">
+        <div class="wl-row-between ledger-list-head">
+          <h2 class="wl-card-title">账本明细</h2>
+          <div class="wl-row ledger-io">
+            <button class="wl-btn wl-btn-ghost" id="exportBtn" type="button">导出 JSON</button>
+            <label class="wl-btn wl-btn-ghost ledger-file-btn" for="importFile">导入 JSON</label>
+            <input id="importFile" type="file" accept="application/json,.json" hidden />
+          </div>
+        </div>
+        <div class="ledger-filter-grid">
+          <div class="wl-field">
+            <label class="wl-label" for="monthFilter">月份</label>
+            <input class="wl-input" id="monthFilter" type="month" />
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="typeFilter">类型</label>
+            <select class="wl-input" id="typeFilter"><option value="all">全部</option><option value="expense">支出</option><option value="income">收入</option></select>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="categoryFilter">分类</label>
+            <select class="wl-input" id="categoryFilter"><option value="">全部分类</option></select>
+          </div>
+          <div class="wl-field">
+            <label class="wl-label" for="searchInput">搜索</label>
+            <input class="wl-input" id="searchInput" type="search" maxlength="120" placeholder="备注、分类或标签…" autocomplete="off" />
+          </div>
+        </div>
+        <p class="wl-hint" id="listHint"></p>
+        <div class="ledger-entry-list" id="entryList"></div>
+        <div class="wl-actions ledger-pager" id="pager" hidden>
+          <button class="wl-btn wl-btn-ghost" id="prevBtn" type="button">上一页</button>
+          <span class="wl-hint" id="pageInfo"></span>
+          <button class="wl-btn wl-btn-ghost" id="nextBtn" type="button">下一页</button>
+        </div>
+      </section>
+
+      <section class="ledger-columns" aria-label="月度汇总与预算">
+        <div class="wl-card wl-stack">
+          <h2 class="wl-card-title">分类支出与预算</h2>
+          <div class="ledger-budget-form">
+            <input class="wl-input" id="budgetCategory" type="text" maxlength="30" placeholder="分类名" autocomplete="off" />
+            <input class="wl-input" id="budgetAmount" type="text" inputmode="decimal" maxlength="14" placeholder="月预算（元），0 取消" autocomplete="off" />
+            <button class="wl-btn wl-btn-ghost" id="saveBudgetBtn" type="button">保存预算</button>
+          </div>
+          <div class="ledger-bars" id="categoryBars"></div>
+          <p class="wl-hint" id="summaryHint"></p>
+        </div>
+        <div class="wl-card wl-stack">
+          <h2 class="wl-card-title">即将到期的订阅</h2>
+          <div class="ledger-upcoming" id="upcomingList"></div>
+        </div>
+      </section>
+
+      <section class="wl-card wl-stack" aria-label="AA 分账">
+        <h2 class="wl-card-title">AA 分账</h2>
+        <div class="ledger-form-grid">
+          <div class="wl-field"><label class="wl-label" for="splitTitle">名称（可选）</label><input class="wl-input" id="splitTitle" type="text" maxlength="100" placeholder="火锅、班费、电影票…" autocomplete="off" /></div>
+          <div class="wl-field"><label class="wl-label" for="splitTotal">总金额（元）</label><input class="wl-input" id="splitTotal" type="text" inputmode="decimal" maxlength="14" placeholder="例如 180.00" autocomplete="off" /></div>
+          <div class="wl-field"><label class="wl-label" for="splitPayer">谁付的钱</label><input class="wl-input" id="splitPayer" type="text" maxlength="30" placeholder="先垫付的人" autocomplete="off" /></div>
+          <div class="wl-field"><label class="wl-label" for="splitParticipants">参与者（逗号分隔）</label><input class="wl-input" id="splitParticipants" type="text" maxlength="300" placeholder="阿明, 小红, 我" autocomplete="off" /></div>
+          <div class="wl-field"><label class="wl-label" for="splitDate">日期</label><input class="wl-input" id="splitDate" type="date" /></div>
+          <div class="wl-field"><label class="wl-label" for="splitNote">备注（可选）</label><input class="wl-input" id="splitNote" type="text" maxlength="500" autocomplete="off" /></div>
+        </div>
+        <div class="wl-actions"><button class="wl-btn wl-btn-ghost" id="addSplitBtn" type="button">记一笔分账</button></div>
+        <div class="ledger-balances" id="splitBalances"></div>
+        <div class="ledger-entry-list" id="splitList"></div>
+        <details class="ledger-settle">
+          <summary class="wl-label">记一笔线下结算</summary>
+          <div class="ledger-form-grid ledger-settle-grid">
+            <div class="wl-field"><label class="wl-label" for="settleFrom">付钱的人</label><input class="wl-input" id="settleFrom" type="text" maxlength="30" autocomplete="off" /></div>
+            <div class="wl-field"><label class="wl-label" for="settleTo">收钱的人</label><input class="wl-input" id="settleTo" type="text" maxlength="30" autocomplete="off" /></div>
+            <div class="wl-field"><label class="wl-label" for="settleAmount">金额（元）</label><input class="wl-input" id="settleAmount" type="text" inputmode="decimal" maxlength="14" autocomplete="off" /></div>
+            <div class="wl-field"><label class="wl-label" for="settleDate">日期</label><input class="wl-input" id="settleDate" type="date" /></div>
+          </div>
+          <div class="wl-actions"><button class="wl-btn wl-btn-ghost" id="addSettleBtn" type="button">记入结算</button></div>
+        </details>
+        <p class="wl-hint">AA 分账平均分摊，分币误差依次分给参与者列表前几位；余额为正是应收，为负是应付。结算只记账，不发起真实转账。</p>
+      </section>
+    </main>
+    <script src="/plugins/expense-ledger/app.js"></script>
+  </body>
+</html>

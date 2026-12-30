@@ -1,0 +1,7 @@
+id: expense-ledger
+name: 小账房
+version: 0.1.0
+description: 聊天记一笔、查账、月度收支统计、分类预算、订阅周期与 AA 分账；只做本地记账，不接支付和银行凭据。
+apiVersion: "1.0.0"
+depends: [tools, web]
+repository: https://github.com/gfdcgjiy/whalelife-plugin-expense-ledger
